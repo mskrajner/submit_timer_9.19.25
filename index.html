@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MPES Timer — GitHub Build (Sheets/Supabase)</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; text-align: center; background-color: #f9f9f9; }
+    h1 { margin-bottom: 12px; }
+
+    .top-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end; max-width: 1000px; margin: 0 auto 8px; text-align: left; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    input[type="text"], input[type="date"], select { padding: 8px; border-radius: 8px; border: 1px solid #ccc; font-size: 14px; }
+    label { font-weight: 600; }
+
+    #global-timer { font-size: 24px; margin: 15px 0; }
+
+    .timer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-top: 10px; max-width: 1000px; margin-left: auto; margin-right: auto; }
+    .timer-box { background-color: #ccc; border: 1px solid #bbb; padding: 15px; border-radius: 15px; box-shadow: 2px 2px 6px rgba(0,0,0,0.1); }
+    .timer-box h3 { margin-top: 0; }
+    .timer-box.active { background-color: #4CAF50; color: white; }
+
+    .start-button, .stop-button, .reset-button { margin: 8px; padding: 8px 16px; font-size: 16px; border: none; border-radius: 8px; cursor: pointer; }
+    .start-button { background-color: #4CAF50; color: white; }
+    .stop-button { background-color: #f44336; color: white; }
+    .reset-button { background-color: #9e9e9e; color: white; }
+
+    @media (max-width: 620px) {
+      .timer-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .timer-box { padding: 10px; border-radius: 12px; }
+      .timer-box h3 { font-size: 14px; }
+      .start-button { width: 100%; padding: 6px 10px; font-size: 14px; }
+    }
+
+    .matrix { margin-top: 24px; width: 100%; }
+    .matrix table { margin: 0 auto; border-collapse: collapse; width: 100%; max-width: 800px; background: white; border-radius: 12px; overflow: hidden; }
+    .matrix td { padding: 10px; border: 1px solid #ccc; text-align: left; }
+    .matrix tr:nth-child(even) { background-color: #f6f6f6; }
+
+    .actions { margin: 18px 0 8px; }
+
+    .summary-section { max-width: 1000px; margin: 18px auto; text-align: left; display: none; font-size: 14px; line-height: 1.25; }
+    .summary-section h2 { text-align: center; font-size: 18px; margin: 4px 0 8px; }
+    .summary-table, .info-table { margin: 8px auto 16px; border-collapse: collapse; width: 100%; background: white; border-radius: 10px; overflow: hidden; table-layout: fixed; }
+    .info-table th, .info-table td, .summary-table th, .summary-table td { border: 1px solid #ccc; padding: 5px 6px; font-size: 13px; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .info-table th, .summary-table th { background-color: #f0f0f0; }
+
+    .legend { max-width: 1000px; margin: 0 auto 8px; font-size: 12px; color: #333; background: #fff; padding: 6px 8px; border: 1px solid #ddd; border-radius: 8px; }
+    .rating-group { display: flex; gap: 6px; justify-content: flex-start; flex-wrap: wrap; }
+    .rating-group label { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; font-size: 13px; }
+    .rating-label.selected { color: #c62828; font-weight: 600; }
+    .rating-input.selected { accent-color: #c62828; }
+    .selected-label { font-weight: 600; margin-bottom: 4px; display: inline-block; font-size: 13px; }
+
+    .footer-note { font-size: 11px; color: #666; text-align: center; margin-bottom: 12px; }
+
+    .summary-comments { min-height: 64px; padding: 6px; font-size: 13px; }
+
+    .submit-bar { display: none; gap: 8px; justify-content: center; align-items: center; margin: 12px auto 0; }
+    .submit-btn { background: #1976d2; color: #fff; border: none; border-radius: 10px; padding: 10px 16px; font-size: 16px; cursor: pointer; }
+    .submit-btn[disabled] { opacity: 0.6; cursor: not-allowed; }
+    .csv-btn { background: #455a64; color: #fff; border: none; border-radius: 10px; padding: 10px 16px; font-size: 14px; cursor: pointer; }
+    .toast { display:none; margin-top:8px; text-align:center; font-size:13px; }
+    .toast.ok { color:#1b5e20; }
+    .toast.err { color:#b71c1c; }
+
+    /* Diagnostics */
+    details { max-width: 1000px; margin: 12px auto; text-align: left; }
+    .diag-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(260px,1fr)); gap: 8px; align-items: start; }
+    .diag-card { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 10px; }
+    .diag-card h4 { margin: 0 0 6px; font-size: 14px; }
+    .diag-table { width: 100%; border-collapse: collapse; }
+    .diag-table td { border-top: 1px dashed #e0e0e0; padding: 4px 2px; font-size: 12px; }
+    .pill { display:inline-block; padding:2px 6px; border-radius: 999px; font-size: 11px; }
+    .pass { background:#e8f5e9; color:#1b5e20; }
+    .fail { background:#ffebee; color:#b71c1c; }
+    .warn { background:#fff8e1; color:#f57f17; }
+    .btn { background:#616161; color:#fff; border:none; border-radius:8px; padding:8px 12px; cursor:pointer; }
+    .btn:disabled { opacity:0.6; cursor:not-allowed; }
+    .small { font-size:12px; color:#555; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 12px; }
+
+    .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  </style>
+</head>
+<body>
+  <h1>MPES Timer — GitHub Build</h1>
+
+  <!-- Top controls -->
+  <div class="top-controls">
+    <div class="field">
+      <label for="participant-id">Participant ID</label>
+      <input id="participant-id" type="text" placeholder="Enter ID number (e.g., A12-034)" />
+    </div>
+    <div class="field">
+      <label for="session-date">Session Date</label>
+      <input id="session-date" type="date" />
+    </div>
+    <div class="field">
+      <label for="duration-select">Timer Duration</label>
+      <select id="duration-select" aria-label="Timer duration">
+        <option value="60">1 Minute</option>
+        <option value="120">2 Minutes</option>
+        <option value="180">3 Minutes</option>
+        <option value="240" selected>4 Minutes</option>
+        <option value="300">5 Minutes</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Global Timer</label>
+      <div id="global-timer">0.00s</div>
+    </div>
+  </div>
+
+  <!-- Timers -->
+  <div class="timer-grid">
+    <div class="timer-box" id="box0">
+      <h3>DID / COMMENTED</h3>
+      <div id="timer0">0.00s</div>
+      <button class="start-button" onclick="startTimer(0)">Start</button>
+    </div>
+    <div class="timer-box" id="box1">
+      <h3>LISTENED / WATCHED</h3>
+      <div id="timer1">0.00s</div>
+      <button class="start-button" onclick="startTimer(1)">Start</button>
+    </div>
+    <div class="timer-box" id="box2">
+      <h3>DID OTHER</h3>
+      <div id="timer2">0.00s</div>
+      <button class="start-button" onclick="startTimer(2)">Start</button>
+    </div>
+    <div class="timer-box" id="box3">
+      <h3>SLEPT</h3>
+      <div id="timer3">0.00s</div>
+      <button class="start-button" onclick="startTimer(3)">Start</button>
+    </div>
+  </div>
+
+  <!-- Questions -->
+  <div class="matrix">
+    <table>
+      <tr>
+        <td>Did the person try to leave?</td>
+        <td>
+          <label><input type="radio" name="q1" value="0" checked> 0 (No)</label>
+          <label><input type="radio" name="q1" value="1"> 1 (Yes)</label>
+        </td>
+      </tr>
+      <tr>
+        <td>Did the person actually leave?</td>
+        <td>
+          <label><input type="radio" name="q2" value="0" checked> 0 (No)</label>
+          <label><input type="radio" name="q2" value="1"> 1 (Yes)</label>
+        </td>
+      </tr>
+      <tr>
+        <td>Was any pleasure displayed?</td>
+        <td>
+          <label><input type="radio" name="q8" value="0" checked> 0 (No)</label>
+          <label><input type="radio" name="q8" value="1"> 1 (Yes)</label>
+        </td>
+      </tr>
+      <tr>
+        <td>Was any anxiety displayed?</td>
+        <td>
+          <label><input type="radio" name="q9" value="0" checked> 0 (No)</label>
+          <label><input type="radio" name="q9" value="1"> 1 (Yes)</label>
+        </td>
+      </tr>
+      <tr>
+        <td>Did the person help?</td>
+        <td>
+          <label><input type="radio" name="q10" value="0" checked> 0 (No)</label>
+          <label><input type="radio" name="q10" value="1"> 1 (Yes)</label>
+        </td>
+      </tr>
+      <tr>
+        <td>How many times did they help?</td>
+        <td>
+          <label><input type="radio" name="q10a" value="0" checked> 0 (0 times)</label>
+          <label><input type="radio" name="q10a" value="1"> 1 (1–2 times)</label>
+          <label><input type="radio" name="q10a" value="2"> 2 (3+ times)</label>
+        </td>
+      </tr>
+      <tr>
+        <td>Any inappropriate behavior?</td>
+        <td>
+          <label><input type="radio" name="q11" value="0" checked> 0 (No)</label>
+          <label><input type="radio" name="q11" value="1"> 1 (Yes)</label>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="actions">
+    <button class="stop-button" onclick="showSummary()">DONE</button>
+    <button class="reset-button" onclick="resetAllTimers()">RESET</button>
+  </div>
+
+  <!-- Summary -->
+  <div id="summary" class="summary-section">
+    <h2>Summary</h2>
+
+    <div class="legend"><strong>Code legends:</strong> Binary: 0 (No), 1 (Yes) | Proportions: 0 (Not at all), 1 (Up to half), 2 (More than half)</div>
+
+    <table class="info-table">
+      <thead>
+        <tr><th colspan="6">Session Info</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Participant ID</strong></td>
+          <td id="info-id"></td>
+          <td><strong>Date</strong></td>
+          <td id="info-date"></td>
+          <td><strong>Total Observed Duration</strong></td>
+          <td id="info-duration"></td>
+        </tr>
+        <tr>
+          <td><strong>Start Time</strong></td>
+          <td id="info-start"></td>
+          <td><strong>End Time</strong></td>
+          <td id="info-end"></td>
+          <td colspan="2"></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <table class="summary-table" id="combined-table">
+      <thead>
+        <tr>
+          <th>Category / Question</th>
+          <th>Exact Time (s)</th>
+          <th>Rating (change if needed)</th>
+        </tr>
+      </thead>
+      <tbody id="combined-body"></tbody>
+    </table>
+
+    <div style="max-width:800px;margin:8px auto;">
+      <label for="summary-comments" style="font-weight:600;display:block;margin-bottom:4px;">Comments / Notes:</label>
+      <textarea id="summary-comments" class="summary-comments" style="width:100%;border-radius:8px;border:1px solid #ccc;resize:vertical;" placeholder="Type any additional observations or notes here..."></textarea>
+    </div>
+
+    <div class="footer-note">Change any rating below if needed. If you change it, only the chosen option turns red, and any previously changed row reverts to its auto value.</div>
+
+    <div class="submit-bar" id="submit-bar">
+      <button id="submit-btn" class="submit-btn" disabled>Submit</button>
+      <button id="csv-btn" class="csv-btn">Download CSV</button>
+    </div>
+    <div id="toast-ok" class="toast ok">Submitted! You can reset for a new session.</div>
+    <div id="toast-err" class="toast err">Submission failed. See Diagnostics or use CSV.</div>
+  </div>
+
+  <!-- Setup & Diagnostics -->
+  <details open>
+    <summary><strong>⚙️ Setup & Diagnostics</strong></summary>
+    <div class="diag-grid">
+      <div class="diag-card">
+        <h4>Backend Choice</h4>
+        <div class="row">
+          <label><input type="radio" name="backend" value="sheets" checked> Google Sheets (Apps Script)</label>
+          <label><input type="radio" name="backend" value="supabase"> Supabase (Postgres)</label>
+        </div>
+        <div class="small">Selection is saved to your browser only (localStorage).</div>
+      </div>
+
+      <div class="diag-card" id="sheets-card">
+        <h4>Google Sheets Endpoint</h4>
+        <div class="small">Paste your Apps Script Web App URL (<span class="mono">https://script.google.com/.../exec</span>)</div>
+        <input id="endpoint-input" type="text" placeholder="https://script.google.com/macros/s/XXXX/exec" style="width:100%;margin-top:6px;padding:8px;border:1px solid #ccc;border-radius:8px;" />
+        <div class="row" style="margin-top:8px;">
+          <button class="btn" id="save-endpoint">Save Endpoint</button>
+          <button class="btn" id="test-endpoint">Test Endpoint</button>
+        </div>
+        <div id="endpoint-status" class="small" style="margin-top:6px;"></div>
+      </div>
+
+      <div class="diag-card" id="supabase-card" style="display:none;">
+        <h4>Supabase Settings</h4>
+        <div class="small">Create project at supabase.com → copy Project URL & anon public key → run the SQL in the README below, then paste here.</div>
+        <input id="sb-url" type="text" placeholder="https://YOUR-PROJECT.supabase.co" style="width:100%;margin-top:6px;padding:8px;border:1px solid #ccc;border-radius:8px;" />
+        <input id="sb-key" type="text" placeholder="YOUR_ANON_PUBLIC_KEY" style="width:100%;margin-top:6px;padding:8px;border:1px solid #ccc;border-radius:8px;" />
+        <div class="row" style="margin-top:8px;">
+          <button class="btn" id="save-supabase">Save Supabase</button>
+          <button class="btn" id="test-supabase">Test Supabase</button>
+        </div>
+        <div id="supabase-status" class="small" style="margin-top:6px;"></div>
+        <div class="small" style="margin-top:6px;">
+          Table: <span class="mono">public.mpes_timer</span> with insert-only RLS (policy below).
+        </div>
+      </div>
+
+      <div class="diag-card">
+        <h4>Connectivity Tests</h4>
+        <div class="small">Quick checks for common network issues.</div>
+        <button class="btn" id="run-tests" style="margin-top:6px;">Run Connectivity Tests</button>
+        <table class="diag-table" id="tests-table" style="margin-top:6px;"></table>
+      </div>
+
+      <div class="diag-card">
+        <h4>Data Shape Tests</h4>
+        <div class="small">Verifies CSV headers & payload flattening.</div>
+        <button class="btn" id="run-datashape">Run Data Shape Tests</button>
+        <div id="datashape-out" class="small mono" style="margin-top:6px;white-space:pre-wrap;"></div>
+      </div>
+    </div>
+
+    <div class="small" style="margin-top:8px;">
+      <details>
+        <summary><strong>README: Supabase table & policy</strong></summary>
+<pre class="mono" style="white-space:pre-wrap;">-- Create table for this app
+create table if not exists public.mpes_timer (
+  id bigint generated by default as identity primary key,
+  created_at timestamptz not null default now(),
+  meta jsonb not null,
+  questions jsonb not null,
+  ratings jsonb not null,
+  behavior_seconds jsonb not null,
+  comments text
+);
+
+alter table public.mpes_timer enable row level security;
+
+-- Insert-only from anon key (safe for browser)
+create policy if not exists "allow insert only"
+  on public.mpes_timer
+  for insert
+  to anon
+  with check (true);
+</pre>
+      </details>
+    </div>
+  </details>
+
+  <!-- Supabase client (only used if you choose Supabase) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <script>
+    // ===== Config (defaults). You can leave placeholders and paste values in the UI.
+    const DEFAULT_APPS_SCRIPT_WEB_APP_URL = "https://script.google.com/macros/s/PASTE_YOUR_DEPLOYMENT_ID_HERE/exec";
+
+    // ===== Timing logic
+    const labels = ["DID / COMMENTED", "LISTENED / WATCHED", "DID OTHER", "SLEPT"];
+    const timers = labels.map(() => ({ accum: 0, start: null }));
+    const globalTimer = { accum: 0, start: null };
+    let currentActive = null, rafId = null, sessionStartAt = null, sessionEndAt = null;
+
+    const durationSel = document.getElementById('duration-select');
+    const globalEl = document.getElementById('global-timer');
+    const summaryEl = document.getElementById('summary');
+    const summaryBody = document.getElementById('combined-body');
+    const submitBar = document.getElementById('submit-bar');
+    const submitBtn = document.getElementById('submit-btn');
+    const csvBtn = document.getElementById('csv-btn');
+    const toastOK = document.getElementById('toast-ok');
+    const toastERR = document.getElementById('toast-err');
+
+    // Setup refs
+    const endpointInput = document.getElementById('endpoint-input');
+    const endpointStatus = document.getElementById('endpoint-status');
+    const testsTable = document.getElementById('tests-table');
+    const datashapeOut = document.getElementById('datashape-out');
+
+    const sbURLInput = document.getElementById('sb-url');
+    const sbKeyInput = document.getElementById('sb-key');
+    const sbStatus = document.getElementById('supabase-status');
+
+    const nowSec = () => performance.now() / 1000;
+    function getElapsed(t) { return t.start == null ? t.accum : t.accum + (nowSec() - t.start); }
+    function getTargetDuration() { const v = parseInt(durationSel.value || '240', 10); return Number.isFinite(v) ? v : 240; }
+    function formatSecs(s) { return s.toFixed(2) + 's'; }
+    function formatTimeHMSS(d) { if (!d) return "—"; return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
+
+    function updateDisplay() {
+      for (let i = 0; i < 4; i++) {
+        const sec = getElapsed(timers[i]);
+        document.getElementById(`timer${i}`).textContent = formatSecs(sec);
+        document.getElementById(`box${i}`).classList.toggle('active', currentActive === i);
+      }
+      globalEl.textContent = formatSecs(getElapsed(globalTimer));
+    }
+
+    function startTimer(index) {
+      if (!sessionStartAt) sessionStartAt = new Date();
+      if (globalTimer.start == null) { globalTimer.start = nowSec(); tick(); }
+      if (currentActive !== null && timers[currentActive].start != null) pauseCategory(currentActive);
+      currentActive = index; if (timers[index].start == null) timers[index].start = nowSec();
+      if (summaryEl.style.display !== "none") summaryEl.style.display = "none";
+      updateDisplay();
+    }
+    function pauseCategory(index) { const t = timers[index]; if (t.start != null) { t.accum += (nowSec() - t.start); t.start = null; } }
+    function stopAllTimers() { if (currentActive !== null) { pauseCategory(currentActive); currentActive = null; } if (globalTimer.start != null) { globalTimer.accum += (nowSec() - globalTimer.start); globalTimer.start = null; } if (rafId != null) { cancelAnimationFrame(rafId); rafId = null; } updateDisplay(); }
+    function resetAllTimers() { stopAllTimers(); timers.forEach(t => { t.accum = 0; t.start = null; }); globalTimer.accum = 0; globalTimer.start = null; sessionStartAt = null; sessionEndAt = null; summaryEl.style.display = "none"; document.querySelectorAll("input[type='radio'][value='0']").forEach(r => r.checked = true); window.lastChangedCell = null; hideToasts(); updateDisplay(); }
+    function tick() { if (globalTimer.start == null) { rafId = null; return; } updateDisplay(); if (getElapsed(globalTimer) >= getTargetDuration()) { stopAllTimers(); if (!sessionEndAt) sessionEndAt = new Date(); return; } rafId = requestAnimationFrame(tick); }
+
+    function proportionToAutoCode(part, total) { if (total <= 0) return 0; if (part === 0) return 0; if (part <= total / 2) return 1; return 2; }
+    function ratingCodeToLabel(code) { switch (Number(code)) { case 0: return "0 (Not at all)"; case 1: return "1 (Up to half)"; case 2: return "2 (More than half)"; default: return String(code); } }
+    function yesNoLabel(code) { return Number(code) === 1 ? "1 (Yes)" : "0 (No)"; }
+    function helpFreqLabel(code) { if (Number(code) === 0) return "0 (0 times)"; if (Number(code) === 1) return "1 (1–2 times)"; return "2 (3+ times)"; }
+
+    function buildRatingCell({ options, autoValue, labelFor, onChange, onReset }) {
+      const td = document.createElement("td");
+      const container = document.createElement("div"); container.className = "rating-cell"; container.dataset.autoValue = String(autoValue);
+      const selected = document.createElement("div"); selected.className = "selected-label"; selected.textContent = labelFor(autoValue); container.appendChild(selected);
+      const group = document.createElement("div"); group.className = "rating-group";
+      const groupName = "rg-" + Math.random().toString(36).slice(2);
+      const inputs = []; const labelsEls = [];
+      function clearRedStyles() { inputs.forEach(inp => inp.classList.remove("selected")); labelsEls.forEach(lab => lab.classList.remove("selected")); }
+      function setToAuto() { const a = container.dataset.autoValue; inputs.forEach(inp => { inp.checked = (inp.value === a); }); selected.textContent = labelFor(a); clearRedStyles(); if (typeof onReset === "function") onReset(a); }
+      options.forEach(val => { const lab = document.createElement("label"); lab.className = "rating-label"; const inp = document.createElement("input"); inp.type = "radio"; inp.className = "rating-input"; inp.name = groupName; inp.value = String(val); if (String(val) === String(autoValue)) inp.checked = true; inp.addEventListener("change", () => { if (window.lastChangedCell && window.lastChangedCell !== container) { const reset = window.lastChangedCell._resetToAuto; if (typeof reset === "function") reset(); } selected.textContent = labelFor(val); clearRedStyles(); if (String(val) !== String(container.dataset.autoValue)) { inp.classList.add("selected"); lab.classList.add("selected"); window.lastChangedCell = container; } else if (window.lastChangedCell === container) { window.lastChangedCell = null; } if (typeof onChange === "function") onChange(val); }); lab.appendChild(inp); lab.appendChild(document.createTextNode(labelFor(val))); group.appendChild(lab); inputs.push(inp); labelsEls.push(lab); });
+      container._resetToAuto = setToAuto; td.appendChild(container); return td;
+    }
+
+    const questionDefs = [
+      { name: "q1",  label: "Tried to Leave",          type: "binary" },
+      { name: "q2",  label: "Left",                    type: "binary" },
+      { name: "q8",  label: "Pleasure",                type: "binary" },
+      { name: "q9",  label: "Anxiety",                 type: "binary" },
+      { name: "q10", label: "Helped",                  type: "binary" },
+      { name: "q10a",label: "Helped Frequency",        type: "trinary" },
+      { name: "q11", label: "Inappropriate Behavior",  type: "binary" },
+    ];
+
+    function addBehaviorRow(tbody, idx, numberText, label) {
+      const exact = getElapsed(timers[idx]);
+      const total = getElapsed(globalTimer);
+      const autoCode = proportionToAutoCode(exact, total);
+      const row = document.createElement("tr"); row.dataset.kind = "behavior"; row.dataset.key = labels[idx];
+      const tdCat = document.createElement("td"); tdCat.textContent = `${numberText}) ${label}`; row.appendChild(tdCat);
+      const tdTime = document.createElement("td"); tdTime.textContent = exact.toFixed(2); row.appendChild(tdTime);
+      const tdRating = buildRatingCell({ options: [0,1,2], autoValue: autoCode, labelFor: ratingCodeToLabel }); row.appendChild(tdRating);
+      tbody.appendChild(row);
+    }
+    function addQuestionRow(tbody, q, numberText) {
+      const autoVal = (document.querySelector(`input[name='${q.name}']:checked`) || { value: "0" }).value;
+      const row = document.createElement("tr"); row.dataset.kind = "question"; row.dataset.name = q.name; row.dataset.label = q.label; row.dataset.qtype = q.type;
+      const tdCat = document.createElement("td"); tdCat.textContent = `${numberText}) ${q.label}`; row.appendChild(tdCat);
+      const tdTime = document.createElement("td"); tdTime.textContent = ""; row.appendChild(tdTime);
+      const opts = q.type === "binary" ? [0,1] : [0,1,2];
+      const tdRating = buildRatingCell({ options: opts, autoValue: autoVal, labelFor: (v) => q.type === "binary" ? yesNoLabel(v) : helpFreqLabel(v), onChange: (val) => { const original = document.querySelector(`input[name='${q.name}'][value='${val}']`); if (original) original.checked = true; }, onReset: (auto) => { const originalAuto = document.querySelector(`input[name='${q.name}'][value='${auto}']`); if (originalAuto) originalAuto.checked = true; } });
+      row.appendChild(tdRating); tbody.appendChild(row);
+    }
+    function addParticipatedRow(tbody, numberText) { const any = (getElapsed(timers[0]) > 0) || (getElapsed(timers[1]) > 0); const autoVal = any ? 1 : 0; const row = document.createElement("tr"); row.dataset.kind = "derived"; row.dataset.name = "participated"; const tdCat = document.createElement("td"); tdCat.textContent = `${numberText}) Participated`; row.appendChild(tdCat); const tdTime = document.createElement("td"); tdTime.textContent = ""; row.appendChild(tdTime); const tdRating = buildRatingCell({ options: [0,1], autoValue: autoVal, labelFor: yesNoLabel }); row.appendChild(tdRating); tbody.appendChild(row); }
+
+    function showSummary() {
+      stopAllTimers(); sessionEndAt = new Date();
+      const pid = document.getElementById("participant-id").value.trim() || "(none entered)";
+      const dateVal = document.getElementById("session-date").value || "(none selected)";
+      document.getElementById("info-id").innerText = pid;
+      document.getElementById("info-date").innerText = dateVal;
+      document.getElementById("info-duration").innerText = formatSecs(getElapsed(globalTimer));
+      document.getElementById("info-start").innerText = formatTimeHMSS(sessionStartAt);
+      document.getElementById("info-end").innerText = formatTimeHMSS(sessionEndAt);
+      summaryBody.innerHTML = "";
+      addParticipatedRow(summaryBody, "1");
+      addQuestionRow(summaryBody, questionDefs.find(q => q.name==="q1"), "2");
+      addQuestionRow(summaryBody, questionDefs.find(q => q.name==="q2"), "3");
+      addBehaviorRow(summaryBody, 0, "4",  "DID / COMMENTED");
+      addBehaviorRow(summaryBody, 1, "5",  "LISTENED / WATCHED");
+      addBehaviorRow(summaryBody, 2, "6",  "DID OTHER");
+      addBehaviorRow(summaryBody, 3, "7",  "SLEPT");
+      addQuestionRow(summaryBody, questionDefs.find(q => q.name==="q8"), "8");
+      addQuestionRow(summaryBody, questionDefs.find(q => q.name==="q9"), "9");
+      addQuestionRow(summaryBody, questionDefs.find(q => q.name==="q10"), "10");
+      addQuestionRow(summaryBody, questionDefs.find(q => q.name==="q10a"), "10a");
+      addQuestionRow(summaryBody, questionDefs.find(q => q.name==="q11"), "12");
+      summaryEl.style.display = "block"; submitBar.style.display = "flex"; submitBtn.disabled = false; hideToasts(); window.scrollTo({ top: summaryEl.offsetTop - 10, behavior: "smooth" });
+    }
+
+    // ===== Payload & CSV
+    function readSummaryPayload() {
+      const pid = document.getElementById("participant-id").value.trim();
+      const dateVal = document.getElementById("session-date").value;
+      const comments = document.getElementById("summary-comments").value.trim();
+      const totalSecs = +getElapsed(globalTimer).toFixed(2);
+      const startAt = sessionStartAt ? sessionStartAt.toISOString() : null;
+      const endAt = sessionEndAt ? sessionEndAt.toISOString() : null;
+      const q = Object.fromEntries(questionDefs.map(d => [d.name, Number((document.querySelector(`input[name='${d.name}']:checked`)||{value:"0"}).value)]));
+      const summaryRows = Array.from(summaryBody.querySelectorAll('tr'));
+      const ratings = {}, behaviorTimes = {};
+      summaryRows.forEach(row => {
+        const kind = row.dataset.kind; const key = row.dataset.key || row.dataset.name || row.dataset.label || ''; const timeCell = row.children[1]; const ratingCell = row.children[2]; const selected = ratingCell.querySelector('input[type="radio"]:checked'); const selectedVal = selected ? Number(selected.value) : null;
+        if (kind === 'behavior') { const label = key; const seconds = parseFloat(timeCell.textContent || '0'); behaviorTimes[label] = Number.isFinite(seconds) ? seconds : 0; ratings[label] = selectedVal; }
+        else if (kind === 'question' || kind === 'derived') { const name = row.dataset.name || key; ratings[name] = selectedVal; }
+      });
+      return { meta: { participant_id: pid || null, session_date: dateVal || null, start_time_iso: startAt, end_time_iso: endAt, total_seconds: totalSecs, timer_target_seconds: getTargetDuration(), app_version: document.title || 'MPES Timer', user_agent: navigator.userAgent }, questions: q, ratings, behavior_seconds: behaviorTimes, comments };
+    }
+    function flattenForCSV(data) {
+      const row = { participant_id: data.meta.participant_id, session_date: data.meta.session_date, start_time_iso: data.meta.start_time_iso, end_time_iso: data.meta.end_time_iso, total_seconds: data.meta.total_seconds, timer_target_seconds: data.meta.timer_target_seconds, app_version: data.meta.app_version };
+      Object.entries(data.behavior_seconds).forEach(([k,v]) => row[`sec_${k.replaceAll(' ','_').toLowerCase()}`] = v);
+      Object.entries(data.ratings).forEach(([k,v]) => row[`rate_${k.replaceAll(' ','_').toLowerCase()}`] = v);
+      Object.entries(data.questions).forEach(([k,v]) => row[`q_${k}`] = v);
+      row.comments = data.comments || '';
+      return row;
+    }
+    function toCSV(rows) { if (!rows.length) return ''; const headers = Array.from(new Set(rows.flatMap(r => Object.keys(r)))); const esc = v => { if (v == null) return ''; const s = String(v); return /[",\n]/.test(s) ? '"' + s.replaceAll('"','""') + '"' : s; }; const lines = [headers.join(',')]; for (const r of rows) lines.push(headers.map(h => esc(r[h])).join(',')); return lines.join('\n'); }
+
+    // ===== Backend selection & storage
+    function getBackend() { return localStorage.getItem('mpes_backend') || 'sheets'; }
+    function setBackend(v) { localStorage.setItem('mpes_backend', v); renderBackendUI(); }
+    function getEndpoint() { const field = (endpointInput && endpointInput.value.trim()) || ''; const saved = localStorage.getItem('mpes_endpoint'); return field || saved || DEFAULT_APPS_SCRIPT_WEB_APP_URL; }
+    function setEndpoint(v) { localStorage.setItem('mpes_endpoint', v || ''); if (endpointInput) endpointInput.value = v || ''; }
+    function validateEndpoint(url) { const issues = []; if (!url || /PASTE_YOUR_DEPLOYMENT_ID_HERE/.test(url)) issues.push('Placeholder not replaced'); try { const u = new URL(url); if (u.protocol !== 'https:') issues.push('Use https'); if (u.hostname.includes('script.google.com') && !u.pathname.endsWith('/exec')) issues.push('Use the /exec URL, not /dev'); } catch { issues.push('Invalid URL'); } return issues; }
+
+    function getSupabase() { const url = localStorage.getItem('mpes_sb_url'); const key = localStorage.getItem('mpes_sb_key'); if (!url || !key) return null; return window.supabase.createClient(url, key); }
+    function saveSupabase(url, key) { if (url) localStorage.setItem('mpes_sb_url', url); if (key) localStorage.setItem('mpes_sb_key', key); if (sbURLInput) sbURLInput.value = url || ''; if (sbKeyInput) sbKeyInput.value = key || ''; }
+
+    function renderBackendUI() {
+      const backend = getBackend();
+      const sheetsCard = document.getElementById('sheets-card');
+      const supabaseCard = document.getElementById('supabase-card');
+      if (backend === 'sheets') { sheetsCard.style.display = ''; supabaseCard.style.display = 'none'; }
+      else { sheetsCard.style.display = 'none'; supabaseCard.style.display = ''; }
+      // Save radio state
+      document.querySelectorAll('input[name="backend"]').forEach(r => { r.checked = (r.value === backend); });
+    }
+
+    // ===== HTTP helpers
+    async function postJSON(url, body, timeoutMs = 20000) {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(new Error('Request timed out')), timeoutMs);
+      try { const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: controller.signal, mode: 'cors', credentials: 'omit' }); const text = await res.text(); let json; try { json = JSON.parse(text); } catch { json = null; } return { ok: res.ok, status: res.status, statusText: res.statusText, json, text }; } finally { clearTimeout(t); }
+    }
+
+    // ===== Submit
+    async function submitToSheet() { // name retained for compatibility
+      hideToasts(); submitBtn.disabled = true; const payload = readSummaryPayload();
+      if (!payload.meta.participant_id) { alert('Please enter a Participant ID before submitting.'); submitBtn.disabled = false; return; }
+      if (!payload.meta.session_date) { alert('Please choose a Session Date before submitting.'); submitBtn.disabled = false; return; }
+      const backend = getBackend();
+      try {
+        if (backend === 'sheets') {
+          const endpoint = getEndpoint(); const problems = validateEndpoint(endpoint);
+          if (problems.length) { toastERR.textContent = 'Submission blocked: ' + problems.join(' • ') + '. Open Setup to fix the endpoint.'; showToast(false); return; }
+          const res = await postJSON(endpoint, payload, 20000);
+          if (res.ok) showToast(true); else { const msg = `HTTP ${res.status} ${res.statusText}` + (res.text ? ` — ${res.text.slice(0,200)}...` : ''); toastERR.textContent = 'Submission failed: ' + msg; showToast(false); }
+        } else {
+          const sb = getSupabase(); if (!sb) { toastERR.textContent = 'Supabase not configured. Paste URL and anon key in Setup.'; showToast(false); return; }
+          const { error } = await sb.from('mpes_timer').insert([{ meta: payload.meta, questions: payload.questions, ratings: payload.ratings, behavior_seconds: payload.behavior_seconds, comments: payload.comments }]);
+          if (error) throw error; showToast(true);
+        }
+      } catch (e) { console.error(e); toastERR.textContent = 'Submission error: ' + (e && e.message ? e.message : 'NetworkError'); showToast(false); }
+      finally { submitBtn.disabled = false; }
+    }
+
+    function showToast(ok) { toastOK.style.display = ok ? 'block' : 'none'; toastERR.style.display = ok ? 'none' : 'block'; }
+    function hideToasts() { toastOK.style.display = 'none'; toastERR.style.display = 'none'; }
+
+    // ===== CSV
+    function downloadCSV() { const payload = readSummaryPayload(); const flat = flattenForCSV(payload); const csv = toCSV([flat]); const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `mpes_timer_${payload.meta.participant_id || 'unknown'}.csv`; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url); }
+
+    // ===== Diagnostics
+    async function runEndpointPing() { const endpoint = getEndpoint(); const problems = validateEndpoint(endpoint); if (problems.length) { endpointStatus.textContent = 'Blocked: ' + problems.join(' • '); return; } endpointStatus.textContent = 'Pinging endpoint...'; try { const res = await postJSON(endpoint, { ping: true, ts: Date.now(), meta: { app: 'mpes-timer' } }, 8000); endpointStatus.innerHTML = res.ok ? `<span class="pill pass">PASS</span> Replied: ${res.status} ${res.statusText}` : `<span class="pill fail">FAIL</span> HTTP ${res.status} ${res.statusText}`; } catch (e) { endpointStatus.innerHTML = `<span class="pill fail">ERROR</span> ${e && e.message ? e.message : 'NetworkError'}`; } }
+    async function runConnectivityTests() { const results = []; const endpoint = getEndpoint(); const problems = validateEndpoint(endpoint); const online = navigator.onLine; const add = (name, pass, note) => results.push({ name, pass, note }); add('Online (navigator.onLine)', online, online ? 'Browser reports online' : 'Browser reports offline'); add('Endpoint configured', !/PASTE_YOUR_DEPLOYMENT_ID_HERE/.test(endpoint) && !!endpoint, problems.length ? problems.join(' • ') : 'Looks ok'); try { const r = await fetch('https://httpbin.org/get'); add('HTTP GET to httpbin.org', r.ok, `HTTP ${r.status}`); } catch (e) { add('HTTP GET to httpbin.org', false, e.message || 'NetworkError'); } try { const r = await postJSON('https://httpbin.org/post', { test: 'ok' }, 6000); add('HTTP POST to httpbin.org', r.ok, `HTTP ${r.status}`); } catch (e) { add('HTTP POST to httpbin.org', false, e.message || 'NetworkError'); } testsTable.innerHTML = results.map(r => `<tr><td>${r.name}</td><td>${r.pass ? '<span class="pill pass">PASS</span>' : '<span class="pill fail">FAIL</span>'}</td><td class="small">${r.note || ''}</td></tr>`).join(''); }
+    function runDataShapeTests() { const sample = { meta: { participant_id: 'TEST-1', session_date: '2025-09-19', start_time_iso: '2025-09-19T12:00:00Z', end_time_iso: '2025-09-19T12:04:00Z', total_seconds: 240, timer_target_seconds: 240, app_version: 'test' }, behavior_seconds: { 'DID / COMMENTED': 120.5, 'LISTENED / WATCHED': 80.25, 'DID OTHER': 30, 'SLEPT': 9.25 }, ratings: { participated: 1, 'DID / COMMENTED': 2, 'LISTENED / WATCHED': 1, 'DID OTHER': 1, 'SLEPT': 0, q1: 0, q2: 0, q8: 1, q9: 0, q10: 1, q10a: 2, q11: 0 }, questions: { q1: 0, q2: 0, q8: 1, q9: 0, q10: 1, q10a: 2, q11: 0 }, comments: 'Example row.' }; const flat = flattenForCSV(sample); const csv = toCSV([flat]); const mustHave = ['participant_id','session_date','total_seconds','sec_did_/_commented','rate_participated','q_q1']; const has = Object.keys(flat); const missing = mustHave.filter(k => !has.includes(k)); const status = missing.length ? `Missing keys: ${missing.join(', ')}` : 'All required keys present'; datashapeOut.textContent = `Headers: ${has.join(', ')}\nCSV preview (first 200 chars):\n${csv.slice(0,200)}\n\nResult: ${status}`; }
+
+    // ===== Events
+    document.addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'submit-btn') submitToSheet();
+      if (e.target && e.target.id === 'csv-btn') downloadCSV();
+      if (e.target && e.target.id === 'save-endpoint') setEndpoint((endpointInput && endpointInput.value || '').trim());
+      if (e.target && e.target.id === 'test-endpoint') runEndpointPing();
+      if (e.target && e.target.id === 'run-tests') runConnectivityTests();
+      if (e.target && e.target.id === 'run-datashape') runDataShapeTests();
+      if (e.target && e.target.id === 'save-supabase') saveSupabase((sbURLInput && sbURLInput.value || '').trim(), (sbKeyInput && sbKeyInput.value || '').trim());
+      if (e.target && e.target.id === 'test-supabase') { const sb = getSupabase(); if (!sb) { sbStatus.textContent = 'Supabase not configured.'; return; } sbStatus.textContent = 'Testing anonymous insert policy (dry)…'; sb.from('mpes_timer').insert([{ meta: { ping: true, ts: Date.now() }, questions: {}, ratings: {}, behavior_seconds: {}, comments: 'ping' }]).then(({ error }) => { sbStatus.innerHTML = error ? `<span class=\"pill fail\">FAIL</span> ${error.message}` : `<span class=\"pill pass\">PASS</span> Insert ok`; }).catch(err => { sbStatus.innerHTML = `<span class=\"pill fail\">ERROR</span> ${err.message || err}`; }); }
+    });
+
+    document.querySelectorAll('input[name="backend"]').forEach(r => r.addEventListener('change', (e) => setBackend(e.target.value)));
+
+    // ===== Init
+    (function init() {
+      // date field
+      const now = new Date(); const tzoffset = now.getTimezoneOffset() * 60000; const local = new Date(now - tzoffset).toISOString().slice(0,10); document.getElementById("session-date").value = local;
+      // saved config
+      const savedEndpoint = localStorage.getItem('mpes_endpoint'); if (savedEndpoint && endpointInput) endpointInput.value = savedEndpoint; else if (DEFAULT_APPS_SCRIPT_WEB_APP_URL && endpointInput && !/PASTE_YOUR_DEPLOYMENT_ID_HERE/.test(DEFAULT_APPS_SCRIPT_WEB_APP_URL)) endpointInput.value = DEFAULT_APPS_SCRIPT_WEB_APP_URL;
+      const savedSBURL = localStorage.getItem('mpes_sb_url'); const savedSBKey = localStorage.getItem('mpes_sb_key'); if (savedSBURL && sbURLInput) sbURLInput.value = savedSBURL; if (savedSBKey && sbKeyInput) sbKeyInput.value = savedSBKey;
+      renderBackendUI(); updateDisplay();
+    })();
+  </script>
+</body>
+</html>
